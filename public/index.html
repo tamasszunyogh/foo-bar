@@ -18,7 +18,7 @@
 </head>
 <body>
   <h1>Foo Bar</h1>
-  <p>Add a line. It stays in this server until you stop it.</p>
+  <p id="blurb">Add a line. The API keeps it until that process stops.</p>
   <form id="add">
     <input id="text" name="text" placeholder="Something to remember" autocomplete="off" required>
     <button type="submit">Add</button>
@@ -28,26 +28,50 @@
   <script>
     const list = document.getElementById('list');
     const error = document.getElementById('error');
-    async function load() {
-      const res = await fetch('/api/items');
-      const data = await res.json();
-      list.replaceChildren(...data.items.slice().reverse().map(item => {
+    const api = (new URLSearchParams(location.search).get('api') || 'http://127.0.0.1:8787').replace(/\/$/, '');
+
+    function showError(message) {
+      error.hidden = false;
+      error.textContent = message;
+    }
+
+    function render(items) {
+      list.replaceChildren(...items.slice().reverse().map(item => {
         const li = document.createElement('li');
         li.textContent = item.text;
         return li;
       }));
     }
+
+    async function load() {
+      const res = await fetch(api + '/api/items');
+      if (!res.ok) throw new Error('Could not load the list');
+      const data = await res.json();
+      render(data.items);
+    }
+
     document.getElementById('add').addEventListener('submit', async (event) => {
       event.preventDefault();
       error.hidden = true;
-      const text = document.getElementById('text').value;
-      const res = await fetch('/api/items', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
-      const data = await res.json();
-      if (!res.ok) { error.hidden = false; error.textContent = data.error || 'Could not add it'; return; }
-      document.getElementById('text').value = '';
-      await load();
+      const input = document.getElementById('text');
+      const text = input.value.trim();
+      if (!text) return;
+      try {
+        const res = await fetch(api + '/api/items', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text })
+        });
+        const data = await res.json();
+        if (!res.ok) { showError(data.error || 'Could not add it'); return; }
+        input.value = '';
+        await load();
+      } catch {
+        showError('The API is not running. Start foo-bar-api on port 8787.');
+      }
     });
-    load();
+
+    load().catch(() => showError('The API is not running. Start foo-bar-api on port 8787.'));
   </script>
 </body>
 </html>
