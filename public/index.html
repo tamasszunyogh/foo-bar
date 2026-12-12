@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Foo Bar</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { max-width: 36rem; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.6rem; margin-bottom: 0.2rem; }
+    p { opacity: 0.75; }
+    form { display: flex; gap: 0.5rem; margin: 1rem 0; }
+    input { flex: 1; font: inherit; padding: 0.5rem 0.7rem; }
+    button { font: inherit; padding: 0.5rem 0.8rem; }
+    li { padding: 0.45rem 0; border-bottom: 1px solid rgba(127,127,127,.35); }
+    .err { color: #b42318; }
+  </style>
+</head>
+<body>
+  <h1>Foo Bar</h1>
+  <p>Add a line. It stays in this server until you stop it.</p>
+  <form id="add">
+    <input id="text" name="text" placeholder="Something to remember" autocomplete="off" required>
+    <button type="submit">Add</button>
+  </form>
+  <p id="error" class="err" hidden></p>
+  <ul id="list"></ul>
+  <script>
+    const list = document.getElementById('list');
+    const error = document.getElementById('error');
+    async function load() {
+      const res = await fetch('/api/items');
+      const data = await res.json();
+      list.replaceChildren(...data.items.slice().reverse().map(item => {
+        const li = document.createElement('li');
+        li.textContent = item.text;
+        return li;
+      }));
+    }
+    document.getElementById('add').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      error.hidden = true;
+      const text = document.getElementById('text').value;
+      const res = await fetch('/api/items', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+      const data = await res.json();
+      if (!res.ok) { error.hidden = false; error.textContent = data.error || 'Could not add it'; return; }
+      document.getElementById('text').value = '';
+      await load();
+    });
+    load();
+  </script>
+</body>
+</html>
